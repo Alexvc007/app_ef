@@ -45,8 +45,48 @@ git clone https://github.com/tu-usuario/app_ef.git
 cd app_ef
 
 2. Configuración del Contenedor
+El proyecto incluye un archivo Dockerfile que contiene las configuraciones para crear la imagen del contenedor.
+Debes crear un archivo Dockerfile en el mismo nivel que el proyecto, debe tener el siguiente codigo:
+FROM php:8.4-apache
 
-El proyecto incluye un archivo docker.yml configurado para instalar las extensiones necesarias (intl, mbstring, pdo_mysql) automáticamente al iniciar.
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/webroot
+
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+      libzip-dev libonig-dev libpng-dev libicu-dev zlib1g-dev libxml2-dev ca-certificates git unzip curl; \
+    docker-php-ext-install pdo pdo_mysql mysqli mbstring zip intl opcache xml; \
+    a2enmod rewrite headers; \
+    rm -rf /var/lib/apt/lists/*
+
+RUN sed -ri -e "s!/var/www/html!${APACHE_DOCUMENT_ROOT}!g" /etc/apache2/sites-available/*.conf \
+    && sed -ri -e "s!<Directory /var/www/html>!<Directory ${APACHE_DOCUMENT_ROOT}>!g" /etc/apache2/apache2.conf
+
+WORKDIR /var/www/html
+
+COPY app_ef/ /var/www/html
+
+RUN chown -R www-data:www-data /var/www/html \
+    && find /var/www/html -type d -exec chmod 755 {} \; \
+    && find /var/www/html -type f -exec chmod 644 {} \; \
+    && chmod -R u+w /var/www/html/tmp /var/www/html/logs || true
+
+EXPOSE 80
+
+CMD ["apache2-foreground"]
+
+Para crear la imagen se debe ejecutar el comando: podman build -t app_ef .
+
+El proyecto incluye un archivo compose.yml configurado para instalar las extensiones necesarias (intl, mbstring, pdo_mysql) automáticamente al iniciar.
+el archivo compose.yml debe tener el siguiente codigo:
+services:
+  php-app:
+    image: app_ef
+    container_name: app_ef
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
 
 Para levantar el servicio, ejecuta:
 Bash
